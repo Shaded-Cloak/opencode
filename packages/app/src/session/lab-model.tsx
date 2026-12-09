@@ -187,6 +187,7 @@ export function createPromptController(input: {
     controller: {
       ...interaction,
       model: { selection: modelSelection, providerName: labComposerModel.provider.name, paid: true, loading: false },
+      context: () => ({ used: 0, limit: 200_000 }),
     } satisfies ComposerModel,
     setValue(value: string) {
       draft[1]("prompt", [{ type: "text", content: value, start: 0, end: value.length }])

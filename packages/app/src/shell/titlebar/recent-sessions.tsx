@@ -17,6 +17,8 @@ import { batch, createEffect, createMemo, onCleanup, Show, startTransition, untr
 import { createStore, produce, reconcile } from "solid-js/store"
 import { arrayMove } from "@/runtime/array-move"
 import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
+import { isChatDirectory } from "@/shell/chat-mode"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { rawTime } from "@/runtime/server/data"
@@ -108,6 +110,7 @@ export function RecentSessions(
   } = {},
 ) {
   const global = useGlobal()
+  const platform = usePlatform()
   const servers = useServers()
   const language = useLanguage()
   const layout = useLayout()
@@ -433,15 +436,19 @@ export function RecentSessions(
     }
   })
 
-  const items = createMemo(() =>
-    connections().flatMap((item) => {
-      const fetched = pages[item.server]
+  const items = createMemo(() => {
+    const home = platform.homeDirectory ?? ""
 
-      return mergeRecentSessions(item.server, fetched?.sessions ?? [], item.ctx.data.session.known(), (rows) =>
-        item.ctx.data.session.apply(rows, { reloads: true }),
-      )
-    }),
-  )
+    return connections()
+      .flatMap((item) => {
+        const fetched = pages[item.server]
+
+        return mergeRecentSessions(item.server, fetched?.sessions ?? [], item.ctx.data.session.known(), (rows) =>
+          item.ctx.data.session.apply(rows, { reloads: true }),
+        )
+      })
+      .filter((item) => !isChatDirectory(item.session.location.directory, home))
+  })
 
   const hydratedItems = createMemo(() => {
     const result = new Map<string, RecentSession>()

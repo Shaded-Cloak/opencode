@@ -1,6 +1,9 @@
 import { createMemo } from "solid-js"
 import { useDirectoryPicker } from "@/workspaces/selection/picker"
+import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
 import { type ServerCtx, useGlobal } from "@/runtime/server/runtime"
+import type { Project } from "@/runtime/server/types"
 import { useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -17,6 +20,8 @@ export function createComposerProjectControls(props: { draftId: string; worktree
   const tabs = useTabs()
   const global = useGlobal()
   const pickDirectory = useDirectoryPicker()
+  const platform = usePlatform()
+  const language = useLanguage()
   const projectServer = () => serverSDK.server
   const projectServerCtx = useServer().ctx
 
@@ -98,6 +103,23 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     })
   }
 
+  const startFromScratch = async (serverKey?: string) => {
+    const directory = await platform.createScratchFolder?.()
+
+    if (!directory) return
+
+    const connection = serverKey
+      ? servers.list.find((item) => ServerConnection.key(item) === serverKey)
+      : projectServer()
+
+    if (!connection) return
+    const ctx = global.serverCtx(ServerConnection.key(connection))
+    const project = await ctx?.projects.add(directory)
+
+    if (ctx && project) await nameScratchProject(ctx, project, language.t("session.new.project.scratch"))
+    selectProject(directory, serverKey)
+  }
+
   return createMemo<PromptProjectControls>(() => ({
     available: projects(),
     servers: servers.visible.length > 1 ? ready().map(promptServer) : undefined,
@@ -106,5 +128,17 @@ export function createComposerProjectControls(props: { draftId: string; worktree
     server: servers.visible.length > 1 ? ServerConnection.key(projectServer()) : undefined,
     select: selectProject,
     add: addProject,
+    scratch: (serverKey) => void startFromScratch(serverKey),
   }))
+}
+
+async function nameScratchProject(ctx: ServerCtx, project: Project, name: string) {
+  if (!project.id || project.id === "global") {
+    ctx.sync.project.meta(project.worktree, { name })
+
+    return
+  }
+
+  const updated = await ctx.sdk.api.project.update({ projectID: project.id, name })
+  ctx.sync.project.update(updated)
 }

@@ -16,10 +16,12 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { createTypeahead } from "@opencode/ui/typeahead"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { getFilename, sameDirectory } from "@opencode/util/path"
+import { isChatDirectory } from "@/shell/chat-mode"
 import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import type { PromptProject, PromptProjectController, PromptServer } from "@/new-session/project/selector"
 import type { NewSessionWorkspaceController } from "@/new-session/workspace/controller"
 import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -101,6 +103,7 @@ function NewSessionLocationDialog(props: {
   const global = useGlobal()
   const servers = useServers()
   const serverSDK = useServerSDK()
+  const platform = usePlatform()
 
   const [step, setStep] = createSignal(createLocationDialogState(props.drilled, !props.project))
   const view = createMemo(() => locationDialogView(step()))
@@ -180,6 +183,13 @@ function NewSessionLocationDialog(props: {
 
     return [
       ...projects()
+        .filter((project) => !(project.id === "global" && (project.worktree === "/" || project.worktree === "\\")))
+        .filter((project) => {
+          const home = platform.homeDirectory
+
+          return !home || (!sameDirectory(project.worktree, home) && !isChatDirectory(project.worktree, home))
+        })
+        .filter((project) => !props.project?.isSelected(project))
         .filter((project) => (others ? !project.used : project.used || !!query))
         // Remote projects also match their server's name, which their tag shows.
         .filter((project) => matches(displayName(project), project.worktree, tagged(project.server)?.name))
@@ -187,6 +197,7 @@ function NewSessionLocationDialog(props: {
       ...(!others
         ? [
             ...(!query && otherCount() ? [{ id: "other", type: "other" as const }] : []),
+            { id: "scratch", type: "scratch" as const },
             { id: "add", type: "add" as const },
           ]
         : []),
@@ -319,6 +330,13 @@ function NewSessionLocationDialog(props: {
         return
       }
 
+      if (effect.type === "project.scratch") {
+        dialog.close()
+        props.project?.scratch()
+
+        return
+      }
+
       if (effect.type === "project.select") {
         props.project?.select(effect.project)
         dialog.close()
@@ -444,6 +462,7 @@ function NewSessionLocationDialog(props: {
                         when={
                           index() > 0 &&
                           (entry.type === "add" ||
+                            entry.type === "scratch" ||
                             (entry.type === "workspace" &&
                               entry.value !== "main" &&
                               entry.value !== "create" &&
@@ -497,6 +516,16 @@ function NewSessionLocationDialog(props: {
                               label={language.t("session.new.location.otherProjects")}
                               onDrill={() => choose(entry)}
                             />
+                          </Match>
+                          <Match when={entry.type === "scratch"}>
+                            <div class="command-palette-row-main">
+                              <Icon name="plus" class="command-palette-row-icon" />
+                              <div class="command-palette-row-text">
+                                <span class="command-palette-title palette-menu-title">
+                                  {language.t("session.new.project.scratch")}
+                                </span>
+                              </div>
+                            </div>
                           </Match>
                           <Match when={entry.type === "add"}>
                             <div class="command-palette-row-main">

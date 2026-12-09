@@ -28,7 +28,6 @@ import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { NEW_SESSION_CONTENT_WIDTH } from "@/new-session/layout"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
-import { useSettings } from "@/settings/model"
 import type { NewSessionWorkspaceController } from "./workspace/controller"
 import {
   CHECKOUT_PLACEHOLDER_DELAY_MS,
@@ -38,16 +37,7 @@ import {
   type CheckoutLabelEvent,
 } from "./workspace/checkout-machine"
 import { BaseBranchPicker } from "./workspace/selector"
-import { NewSessionBrickBreaker } from "./brick-breaker"
-import { NewSessionPinBoard } from "./pin-board"
-import { NewSessionWordmark } from "./wordmark"
-import {
-  createWordmarkState,
-  selectBrickBreaker,
-  selectPinBoard,
-  transitionWordmark,
-  type WordmarkEvent,
-} from "./wordmark-machine"
+import { chatMode } from "@/shell/chat-mode"
 
 export const WorkspaceOnboardingSchema = Persistence.struct({
   used: Schema.Boolean,
@@ -65,18 +55,7 @@ export function NewSessionView(props: {
     { used: false },
   )
 
-  const settings = useSettings()
-
-  const [wordmark, setWordmark] = createSignal(createWordmarkState(false))
-  const [logo, setLogo] = createSignal<HTMLDivElement>()
-
-  const dispatchWordmark = (event: WordmarkEvent) =>
-    untrack(() => {
-      const next = transitionWordmark(wordmark(), event)
-      setWordmark(next.state)
-
-      if (next.effects.some((effect) => effect.type === "focus.composer")) props.composer.restoreFocus()
-    })
+  const language = useLanguage()
 
   const location = (project?: PromptProject) =>
     props.location({
@@ -86,12 +65,9 @@ export function NewSessionView(props: {
       },
     })
 
-  let panel!: HTMLDivElement
-
   return (
     <div class="@container relative flex flex-col min-h-0 h-full flex-1">
       <div
-        ref={panel}
         data-component="new-session"
         data-focus-scope
         class="relative isolate flex-1 min-h-0 overflow-hidden rounded-[10px] bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]"
@@ -100,15 +76,14 @@ export function NewSessionView(props: {
           active={props.composer.state.drag === "active"}
           input={props.composer.model.selection.current()?.capabilities.input}
         />
-        <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
+        <Show
+          when={chatMode()}
+          fallback={
+            <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
           <div class={NEW_SESSION_CONTENT_WIDTH}>
-            <NewSessionWordmark
-              ref={setLogo}
-              state={wordmark}
-              onEvent={dispatchWordmark}
-              play
-              sound={settings.sounds.interfaceEnabled}
-            />
+            <div aria-hidden="true" class="pointer-events-none mx-auto w-full max-w-[720px]">
+              <div class="mx-auto aspect-[234/42] w-4/5" />
+            </div>
             <div class="mt-8 flex flex-col gap-3">
               <div data-slot="new-session-composer" class="flex flex-col gap-1">
                 <div class="relative z-10">
@@ -133,29 +108,22 @@ export function NewSessionView(props: {
             </div>
           </div>
         </div>
-        <Show when={selectPinBoard(wordmark(), logo())}>
-          {(board) => (
-            <NewSessionPinBoard
-              logo={board().logo}
-              sound={settings.sounds.interfaceEnabled}
-              entrance={board().entrance}
-              closing={board().closing}
-              ref={(handle) => dispatchWordmark({ type: "board.mounted", board: handle })}
-            />
-          )}
+          }
+        >
+          <div class="absolute inset-0 flex items-center justify-center px-6">
+            <div class="flex w-full max-w-[680px] -translate-y-10 flex-col items-center gap-7">
+              <h1 class="text-center text-[32px] font-[440] leading-tight tracking-[-0.03em] text-v2-text-text-base">
+                {language.t("session.chat.greeting")}
+              </h1>
+              <div class="w-full">
+                <Composer model={props.composer} />
+              </div>
+            </div>
+          </div>
         </Show>
-        <Show when={selectBrickBreaker(wordmark())}>
-          {(game) => (
-            <NewSessionBrickBreaker
-              panel={panel}
-              board={game().board}
-              ball={game().ball}
-              sound={settings.sounds.interfaceEnabled}
-              onDone={() => dispatchWordmark({ type: "game.done" })}
-            />
-          )}
+        <Show when={!chatMode()}>
+          <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
         </Show>
-        <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
       </div>
     </div>
   )

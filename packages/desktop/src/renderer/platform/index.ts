@@ -56,6 +56,11 @@ export function createDesktopPlatform(api: ElectronAPI, windowState: DesktopWind
     getKeepServiceRunning: () => api.getKeepServiceRunning(),
     setKeepServiceRunning: (enabled) => api.setKeepServiceRunning(enabled),
     runQwenServer: (action) => api.runQwenServer(action),
+    qwenServerLoaded: () => api.qwenServerLoaded(),
+    createScratchFolder: () => api.createScratchFolder(),
+    createVibeCodingRepo: () => api.createVibeCodingRepo(),
+    ensureChatRoot: () => api.ensureChatRoot(),
+    homeDirectory: api.getHomeDirectory(),
     onDeepLinks: createDeepLinks(api),
     onDragCancel: (callback) => {
       window.addEventListener(DragCancelEvent, callback)

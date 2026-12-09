@@ -18,7 +18,9 @@ const jsCallStackFeature = "DocumentPolicyIncludeJSCallStacksInCrashReports"
 // needs userData to find the persisted window list and state.
 export function configureApplication() {
   try {
-    process.chdir(homedir())
+    const start = path.join(homedir(), "opencode-scratch", "start")
+    mkdirSync(start, { recursive: true })
+    process.chdir(start)
   } catch {}
 
   process.env.OPENCODE_DISABLE_EMBEDDED_WEB_UI = "true"

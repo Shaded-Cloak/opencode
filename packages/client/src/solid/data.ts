@@ -43,6 +43,7 @@ import type {
   WebSearchProvider,
 } from "../promise"
 import { Worktree } from "@opencode/schema/worktree"
+import type { Permission } from "@opencode/schema/permission"
 import { SessionID } from "@opencode/schema/session-id"
 import { SessionMessage } from "@opencode/schema/session-message"
 import {
@@ -1919,6 +1920,7 @@ export function createData(config: CreateDataInput) {
         model?: ModelRef
         location?: LocationRef
         projectID?: string
+        permissions?: Permission.Ruleset
       }) {
         const { projectID, ...payload } = input
         const id = payload.id ?? SessionID.create()

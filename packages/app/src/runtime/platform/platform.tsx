@@ -184,6 +184,21 @@ type PlatformBase = {
 
   /** Start or stop the local Qwen4 server (desktop only). */
   runQwenServer?(action: "load" | "unload"): Promise<{ ok: boolean; message: string }>
+
+  /** Whether the local Qwen4 server is accepting connections (desktop only). */
+  qwenServerLoaded?(): Promise<boolean>
+
+  /** Creates an empty folder for a new project and returns its path (desktop only). */
+  createScratchFolder?(): Promise<string>
+
+  /** Creates a dated repo folder under the VibeCoding workspace (desktop only). */
+  createVibeCodingRepo?(): Promise<string>
+
+  /** Creates the folder that holds Chat conversations, separate from projects. */
+  ensureChatRoot?(): Promise<string>
+
+  /** The account home directory. The local server always opens this, so the project list hides it. */
+  homeDirectory?: string
 }
 
 export type Platform = PlatformBase &

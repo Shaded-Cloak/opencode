@@ -3,6 +3,7 @@ import type { PromptProject, PromptServer } from "@/new-session/project/selector
 export type LocationEntry =
   | { readonly id: string; readonly type: "project"; readonly project: PromptProject }
   | { readonly id: string; readonly type: "add" }
+  | { readonly id: string; readonly type: "scratch" }
   | { readonly id: string; readonly type: "other" }
   | { readonly id: string; readonly type: "server"; readonly server: PromptServer }
   | {
@@ -63,6 +64,7 @@ export type LocationDialogEvent =
 export type LocationDialogEffect =
   | { readonly type: "focus"; readonly active: string | undefined }
   | { readonly type: "project.add"; readonly server?: string }
+  | { readonly type: "project.scratch" }
   | { readonly type: "project.select"; readonly project: PromptProject }
   | { readonly type: "workspace.select"; readonly project: PromptProject; readonly value: string }
   | { readonly type: "close" }
@@ -118,6 +120,8 @@ function choose(
   event: Extract<LocationDialogEvent, { type: "chosen" }>,
 ): LocationDialogTransition {
   const entry = event.entry
+
+  if (entry.type === "scratch") return to(state, [{ type: "project.scratch" }])
 
   if (entry.type === "add" && !event.choosesServer) return to(state, [{ type: "project.add" }])
 

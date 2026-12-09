@@ -337,6 +337,7 @@ export function ContextGroup(props: {
                               <AssistantReasoningContent
                                 id={part().id}
                                 content={part().parts[0]!}
+                                bare
                                 more={part()
                                   .parts.slice(1)
                                   .map((item) => ({ id: item.id, content: item }))}

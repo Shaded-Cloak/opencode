@@ -48,6 +48,8 @@ import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { ActivityRing } from "@opencode/ui/activity-ring"
 import { RecentlyClosedTabsMenu } from "./recently-closed-tabs-menu"
 import { SidebarAction, useSidebarHomeLabel } from "./sidebar-action"
+import { ChatSurfaceToggle } from "@/shell/chat-surface"
+import { chatMode, isChatDirectory } from "@/shell/chat-mode"
 import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
 import { TitlebarItems, useTitlebarItems } from "@/runtime/plugin/titlebar-items"
 import { createRouteTabSync } from "./route-sync"
@@ -243,6 +245,17 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             const tabs = useTabs()
             const tabsStore = tabs.store
 
+            const agentTabs = createMemo(() => {
+              const home = platform.homeDirectory ?? ""
+
+              return tabs.visible.filter((tab) => {
+                if (tab.type === "draft") return !isChatDirectory(tab.directory, home)
+                const directory = global.serverCtx(tab.server)?.data.session.get(tab.sessionId)?.location.directory
+
+                return !directory || !isChatDirectory(directory, home)
+              })
+            })
+
             createEffect(() => {
               if (
                 settings.appearance.tabLayout() === "vertical" &&
@@ -364,7 +377,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 tabMenu={grouped?.tabMenu}
                 tabMuted={grouped?.tabMuted}
                 leading={grouped?.leading}
-                tabs={tabs.visible}
+                tabs={agentTabs()}
                 currentTab={currentTab()}
                 onNavigate={(tab, el) => {
                   onNavigate?.()
@@ -741,7 +754,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                         sections={grouped.vertical()}
                         hidden={pins.holds}
                         tabContextMenu={pinMenu}
-                        tabs={tabs.visible}
+                        tabs={agentTabs()}
                         currentTab={currentTab()}
                         onNavigate={(tab, el) => {
                           tabs.select(tab)
@@ -770,7 +783,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                               ? (tab) => <TabAddToGroupMenuItems tab={tab} />
                               : undefined
                           }
-                          tabs={tabs.visible}
+                          tabs={agentTabs()}
                           currentTab={currentTab()}
                           onNavigate={(tab, el) => {
                             tabs.select(tab)
@@ -801,13 +814,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                         <Show when={navigationWindow()}>
                           {(navigation) => <NavigationAnnouncer navigation={navigation()} />}
                         </Show>
-                        <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
+                        <Show when={(windows() || linux()) && !hideVerticalTitlebar() && !chatMode()}>
                           <WindowsAppMenu command={command} platform={platform} />
                         </Show>
-                        <Show when={windows() && props.verticalTabs}>
+                        <Show when={!chatMode()}>
+                          <ChatSurfaceToggle />
+                        </Show>
+                        <Show when={windows() && props.verticalTabs && !chatMode()}>
                           <SidebarToggle />
                         </Show>
-                        <Show when={!mobile() && !props.verticalTabs}>
+                        <Show when={!mobile() && !props.verticalTabs && !chatMode()}>
                           {/* Pulls the first tab's avatar 10px from Search, past the row gap plus the tab's own inset. */}
                           <div class="-me-0.5 flex shrink-0 items-center gap-0.5">
                             {homeButton()}
@@ -817,8 +833,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                         </Show>
 
                         <Show
-                          when={!mobile()}
+                          when={!chatMode() && !mobile()}
                           fallback={
+                            <Show when={mobile()}>
                             <MobileDrawer
                               open={selectMobileTabsOpen(mobileTabsState())}
                               onOpenChange={(open) => dispatchMobileTabs({ type: "drawer.changed", open })}
@@ -879,7 +896,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                   <div data-slot="mobile-tabs-drawer-list">
                                     <TitlebarTabStrip
                                       orientation="vertical"
-                                      tabs={tabs.visible}
+                                      tabs={agentTabs()}
                                       currentTab={currentTab()}
                                       onNavigate={(tab) => {
                                         tabs.select(tab)
@@ -948,6 +965,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                 </div>
                               </MobileDrawerContent>
                             </MobileDrawer>
+                            </Show>
                           }
                         >
                           <Show
@@ -972,7 +990,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                     sections={prototype() ? grouped.horizontal() : undefined}
                                     hidden={prototype() ? pins.holds : undefined}
                                     tabContextMenu={prototype() ? pinMenu : undefined}
-                                    tabs={tabs.visible}
+                                    tabs={agentTabs()}
                                     currentTab={currentTab()}
                                     onNavigate={(tab, el) => {
                                       tabs.select(tab)

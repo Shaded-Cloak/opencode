@@ -774,6 +774,7 @@ function MessageTimelineView(
               <Show when={!parentID() && sessionID()} keyed>
                 {(id) => (
                   <Menu
+                    data-slot="session-title-options"
                     gutter={6}
                     placement="bottom-start"
                     open={title().menuOpen}

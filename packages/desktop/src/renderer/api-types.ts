@@ -47,6 +47,7 @@ export type ElectronAPI = {
   readPickedFile(token: string, path: string): Promise<ArrayBuffer>
   releasePickedFiles(token: string): Promise<void>
   getPathForFile(file: File): string
+  getHomeDirectory(): string
   saveFile(opts: SaveFilePickerOptions, content: string): Promise<boolean>
   openExternal(url: string): void
   openBrowser(url: string): Promise<boolean>
@@ -92,6 +93,10 @@ export type ElectronAPI = {
   getKeepServiceRunning(): Promise<boolean>
   setKeepServiceRunning(enabled: boolean): Promise<void>
   runQwenServer(action: "load" | "unload"): Promise<{ ok: boolean; message: string }>
+  qwenServerLoaded(): Promise<boolean>
+  createScratchFolder(): Promise<string>
+  createVibeCodingRepo(): Promise<string>
+  ensureChatRoot(): Promise<string>
   recordFatalRendererError(error: FatalRendererError): Promise<void>
   setNativeTranslations(bundle: DesktopNativeBundle): Promise<void>
 }

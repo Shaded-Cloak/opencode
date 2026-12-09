@@ -85,8 +85,9 @@ export function createEarlyWindow() {
   const icons = app.isPackaged ? path.join(process.resourcesPath, "icons") : path.join(root, "../../resources/icons")
 
   // On Windows, maximize() on a hidden window shows it with SW_SHOWMAXIMIZED, so it never paints at
-  // its normal bounds first. macOS does not reliably enter fullscreen while hidden, so it shows first.
-  const deferReveal = process.platform === "win32" && state.isMaximized
+  // its normal bounds first. Fullscreen requested after the first show is dropped, so that stays
+  // hidden until setFullScreen runs. macOS does not reliably enter fullscreen while hidden, so it shows first.
+  const deferReveal = process.platform === "win32" && (!!state.isMaximized || !!state.isFullScreen)
 
   const win = new BrowserWindow({
     x: state.x,
@@ -113,6 +114,14 @@ export function createEarlyWindow() {
   manageWindowState(win, file, state, displays)
 
   if (deferReveal) win.show()
+
+  if (state.isFullScreen) {
+    const enterFullScreen = () => {
+      if (!win.isDestroyed() && !win.isFullScreen()) win.setFullScreen(true)
+    }
+
+    win.webContents.once("did-finish-load", enterFullScreen)
+  }
 
   const entry: EarlyWindow = { id, win, state, shownAt: Date.now() }
 

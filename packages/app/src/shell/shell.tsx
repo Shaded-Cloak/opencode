@@ -27,6 +27,10 @@ import { createPanelMotion, guardClosingFocus, panelOpacity, setPanelResizing } 
 import { createSidebarPeek } from "@/shell/sidebar-peek"
 import { windowDragEnabled } from "@/session/header/drag-area"
 import { useLayout } from "@/shell/state/layout"
+import { chatMode } from "@/shell/chat-mode"
+import { QwenServerProvider } from "@/composer/qwen-server-controller"
+import { AgentChatGuard, ChatSidebar } from "@/shell/chat-sidebar"
+import "./chat-mode.css"
 
 type SidebarPose = { closed: number; peek: number | undefined }
 
@@ -289,7 +293,9 @@ function MainShell(props: ParentProps) {
   const dragInset = () => windowDragEnabled(platform) && !mobile()
 
   return (
+    <QwenServerProvider>
     <div
+      data-mode={chatMode() ? "chat" : "agent"}
       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       style={{
         // Mobile panels only need clearance for their outer border.
@@ -311,6 +317,7 @@ function MainShell(props: ParentProps) {
           : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
       }}
     >
+      <AgentChatGuard />
       <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />
       <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
         {/* The empty inset above the panels moves the window, as the titlebar does. */}
@@ -322,7 +329,19 @@ function MainShell(props: ParentProps) {
             data-tauri-drag-region
           />
         </Show>
-        <Show when={verticalTabs()}>
+        <Show when={chatMode()}>
+          <ChatSidebar />
+          <Show when={dragInset()}>
+            <div
+              data-slot="chat-content-drag"
+              data-tauri-drag-region
+              aria-hidden="true"
+              class="absolute top-0 z-20 h-3"
+              style={{ "inset-inline-start": "260px", "inset-inline-end": "0" }}
+            />
+          </Show>
+        </Show>
+        <Show when={verticalTabs() && !chatMode()}>
           <aside
             id="vertical-tabs-sidebar"
             data-slot="vertical-tabs-sidebar"
@@ -413,5 +432,6 @@ function MainShell(props: ParentProps) {
       <ToastRegion />
       <UploadToastHost />
     </div>
+    </QwenServerProvider>
   )
 }

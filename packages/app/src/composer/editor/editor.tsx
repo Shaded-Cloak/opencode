@@ -38,6 +38,8 @@ import { CommentCard, commentCardTarget, quoteTooltip } from "@opencode/session-
 import { typeLabel } from "@opencode/session-ui/message-file"
 import { getFilename } from "@opencode/util/path"
 import { Skill } from "@opencode/schema/skill"
+import type { SessionRef } from "@opencode/plugin/gui"
+import { usePluginHost } from "@/runtime/plugin/host"
 import type {
   ComposerAgentPart,
   ComposerAttachment,
@@ -71,14 +73,10 @@ import { QuoteCommentEditor } from "./quote-comment"
 import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
-import {
-  createQwenServerState,
-  transitionQwenServer,
-  type QwenServerEffect,
-  type QwenServerEvent,
-  type QwenServerState,
-} from "../qwen-server-machine"
+import { useQwenServer } from "../qwen-server-controller"
 import "@/shell/palette-menu.css"
+import "@/shell/commands/dialog.css"
+import { ComposerCapabilities } from "./composer-capabilities"
 
 const MobilePanelDrawer = lazy(async () => {
   const { MobilePanelDrawer } = await import("@/shell/mobile-panel-drawer")
@@ -100,6 +98,11 @@ const COMPOSER_SUGGESTION_SEARCH_HEIGHT = 28
 
 const COMPOSER_SUGGESTION_CONTEXT_RESERVE = 80
 
+/** Matches `bottom-[calc(100%+10px)]` on the suggestion popover. */
+const COMPOSER_SUGGESTION_ABOVE_COMPOSER = 10
+
+const COMPOSER_SUGGESTION_TOP_GUTTER = 16
+
 export type ComposerEditorProps = {
   controller: ComposerEditorModel
   disabled?: boolean
@@ -115,6 +118,8 @@ export type ComposerEditorProps = {
   queueFirstLabel?: string
   exitShellKeybind?: string[]
   suggestionBoundary?: () => HTMLElement | undefined
+  context?: () => { used: number; limit: number }
+  contextSession?: () => SessionRef | undefined
 }
 
 export function ComposerEditor(props: ComposerEditorProps) {
@@ -275,7 +280,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   return (
     <div
       ref={root}
-      class={`relative size-full flex flex-col gap-0 ${props.class ?? ""}`}
+      class={`relative flex w-full min-w-0 flex-col gap-0 ${props.class ?? ""}`}
       onKeyDown={() => props.controller.setComposing(true)}
     >
       <input
@@ -290,44 +295,45 @@ export function ComposerEditor(props: ComposerEditorProps) {
           event.currentTarget.value = ""
         }}
       />
-      <Show when={!view.draftOnly && isComposerPopoverOpen(state)}>
-        <ComposerEditorPopover
-          id={suggestionsID}
-          emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
-          label={i18n.t(state.popover.type === "context" ? "ui.promptInput.context" : "ui.promptInput.commands")}
-          items={props.controller.suggestions()}
-          boundary={props.suggestionBoundary}
-          activeID={composerPopoverActiveID(state)}
-          search={search()}
-          history={state.popover.type === "history" ? mode() : undefined}
-          // Clicking into the draft keeps the previewed entry to edit; anywhere else cancels back to the draft.
-          onClose={(target) =>
-            props.controller.dispatch({ type: editor?.contains(target) ? "popover.close" : "popover.dismiss" })
-          }
-          preview={props.controller.previewAttachment}
-          onActiveChange={(item) => props.controller.dispatch({ type: "popover.active", id: item.id })}
-          onSelect={(item) => props.controller.dispatch({ type: "popover.select", item })}
-        />
-      </Show>
-      <form
-        ref={composer}
-        data-component="composer"
-        data-dock-border-underlay={props.borderUnderlay ? "true" : undefined}
-        class="group/composer relative w-full overflow-clip rounded-xl bg-v2-background-bg-base"
-        style={{ height: historyHeight() === undefined ? undefined : `${historyHeight()}px` }}
-        classList={{
-          "shadow-[var(--v2-elevation-raised)]": !props.borderUnderlay,
-          "flex flex-col": historyHeight() !== undefined,
-        }}
-        onSubmit={(event) => {
-          event.preventDefault()
+      <div class="relative w-full min-w-0">
+        <Show when={!view.draftOnly && isComposerPopoverOpen(state)}>
+          <ComposerEditorPopover
+            id={suggestionsID}
+            emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
+            label={i18n.t(state.popover.type === "context" ? "ui.promptInput.context" : "ui.promptInput.commands")}
+            items={props.controller.suggestions()}
+            boundary={props.suggestionBoundary}
+            activeID={composerPopoverActiveID(state)}
+            search={search()}
+            history={state.popover.type === "history" ? mode() : undefined}
+            // Clicking into the draft keeps the previewed entry to edit; anywhere else cancels back to the draft.
+            onClose={(target) =>
+              props.controller.dispatch({ type: editor?.contains(target) ? "popover.close" : "popover.dismiss" })
+            }
+            preview={props.controller.previewAttachment}
+            onActiveChange={(item) => props.controller.dispatch({ type: "popover.active", id: item.id })}
+            onSelect={(item) => props.controller.dispatch({ type: "popover.select", item })}
+          />
+        </Show>
+        <form
+          ref={composer}
+          data-component="composer"
+          data-dock-border-underlay={props.borderUnderlay ? "true" : undefined}
+          class="group/composer relative w-full overflow-clip rounded-xl bg-v2-background-bg-base"
+          style={{ height: historyHeight() === undefined ? undefined : `${historyHeight()}px` }}
+          classList={{
+            "shadow-[var(--v2-elevation-raised)]": !props.borderUnderlay,
+            "flex flex-col": historyHeight() !== undefined,
+          }}
+          onSubmit={(event) => {
+            event.preventDefault()
 
-          if (!props.disabled) props.controller.submit()
-        }}
-        onDragEnter={props.controller.onDragEnter}
-        onDragOver={props.controller.onDragOver}
-        onDrop={props.controller.onDrop}
-      >
+            if (!props.disabled) props.controller.submit()
+          }}
+          onDragEnter={props.controller.onDragEnter}
+          onDragOver={props.controller.onDragOver}
+          onDrop={props.controller.onDrop}
+        >
         <div
           ref={content}
           data-slot="composer-content"
@@ -595,6 +601,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   )}
                 </Show>
               </Show>
+              <ComposerCapabilities sessionID={() => props.contextSession?.()?.id} />
               <ComposerQwenServerButtons />
             </div>
           </div>
@@ -627,6 +634,9 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   </span>
                 </Button>
               </Show>
+              <Show when={mode() !== "shell" ? props.context : undefined} keyed>
+                {(usage) => <ComposerContextMeter usage={usage} session={props.contextSession} />}
+              </Show>
               <ComposerEditorSubmitButton
                 mode={mode()}
                 stopping={view.submit.stopping()}
@@ -640,7 +650,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
             </div>
           </Show>
         </div>
-      </form>
+        </form>
+      </div>
       <Show when={touchBar()}>
         <Show when={dock()} fallback={<ComposerEditorTouchBar controller={props.controller} />}>
           {(mount) => (
@@ -655,65 +666,27 @@ export function ComposerEditor(props: ComposerEditorProps) {
 }
 
 function ComposerQwenServerButtons() {
-  const platform = usePlatform()
   const i18n = useI18n()
-  const run = platform.runQwenServer
-  const [state, setState] = createSignal<QwenServerState>(createQwenServerState())
-  let current = createQwenServerState()
+  const qwen = useQwenServer()
 
-  if (!run) return null
+  if (!qwen) return null
 
-  const dispatch = (event: QwenServerEvent) => {
-    const next = transitionQwenServer(current, event)
-    current = next.state
-    setState(current)
-    for (const effect of next.effects) void runEffect(effect)
-  }
-
-  const runEffect = (effect: QwenServerEffect) => {
-    if (effect.type === "notify") {
-      void platform.notify(
-        i18n.t(effect.ok ? "ui.promptInput.qwenReady" : "ui.promptInput.qwenFailed"),
-        effect.message || undefined,
-      )
-      return
-    }
-
-    void run(effect.action).then(
-      (result) => dispatch({ type: "finished", attempt: effect.attempt, ok: result.ok, message: result.message }),
-      () => dispatch({ type: "finished", attempt: effect.attempt, ok: false, message: "" }),
-    )
-  }
-
-  const busy = () => state().status === "running"
+  const busy = () => qwen.state().status === "running"
+  const label = () => i18n.t(qwen.state().loaded ? "ui.promptInput.qwenUnload" : "ui.promptInput.qwenLoad")
 
   return (
-    <>
-      <Button
-        data-action="qwen-load"
-        type="button"
-        variant="ghost-faint"
-        size="small"
-        class="px-1.5"
-        disabled={busy()}
-        aria-label={i18n.t("ui.promptInput.qwenLoad")}
-        onClick={() => dispatch({ type: "start", action: "load" })}
-      >
-        {i18n.t("ui.promptInput.qwenLoad")}
-      </Button>
-      <Button
-        data-action="qwen-unload"
-        type="button"
-        variant="ghost-faint"
-        size="small"
-        class="px-1.5"
-        disabled={busy()}
-        aria-label={i18n.t("ui.promptInput.qwenUnload")}
-        onClick={() => dispatch({ type: "start", action: "unload" })}
-      >
-        {i18n.t("ui.promptInput.qwenUnload")}
-      </Button>
-    </>
+    <Button
+      data-action="qwen-server"
+      type="button"
+      variant="ghost-muted"
+      size="normal"
+      class="justify-start ![font-weight:440]"
+      disabled={busy()}
+      aria-label={label()}
+      onClick={() => qwen.dispatch({ type: "start", action: qwen.state().loaded ? "unload" : "load" })}
+    >
+      {label()}
+    </Button>
   )
 }
 
@@ -1493,11 +1466,16 @@ function ComposerEditorPopover(props: {
   let container: HTMLDivElement | undefined
   const [store, setStore] = createStore({ maxHeight: COMPOSER_SUGGESTION_MAX_HEIGHT })
 
-  const resize = (height: number) =>
-    setStore(
-      "maxHeight",
-      composerSuggestionMaxHeight(height, props.search !== undefined || !!props.history, !!props.history),
+  const measureMaxHeight = (boundaryHeight: number) =>
+    clampComposerSuggestionMaxHeight(
+      boundaryHeight,
+      props.search !== undefined || !!props.history,
+      !!props.history,
+      container?.parentElement,
+      boundary(),
     )
+
+  const resize = (height: number) => setStore("maxHeight", measureMaxHeight(height))
 
   createEffect(() => {
     if (!props.history || !props.activeID) return
@@ -1535,13 +1513,28 @@ function ComposerEditorPopover(props: {
 
   createEffect(() => resize(boundary()?.clientHeight ?? COMPOSER_SUGGESTION_MAX_HEIGHT * 2))
   createResizeObserver(boundary, (rect) => resize(rect.height))
+  createResizeObserver(
+    () => container?.parentElement,
+    () => resize(boundary()?.clientHeight ?? COMPOSER_SUGGESTION_MAX_HEIGHT * 2),
+  )
+  createEffect(() => {
+    const boundaryEl = boundary()
+    const refresh = () => resize(boundaryEl?.clientHeight ?? COMPOSER_SUGGESTION_MAX_HEIGHT * 2)
+
+    boundaryEl?.addEventListener("scroll", refresh, { passive: true })
+    window.addEventListener("resize", refresh, { passive: true })
+    onCleanup(() => {
+      boundaryEl?.removeEventListener("scroll", refresh)
+      window.removeEventListener("resize", refresh)
+    })
+  })
 
   return (
     <div
       ref={container}
       data-component="composer-suggestions"
-      class="absolute inset-x-0 -top-2 z-40 flex -translate-y-full scroll-pb-[18px] flex-col rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)] no-scrollbar"
-      classList={{ "overflow-auto": !props.history, "overflow-hidden": !!props.history }}
+      class="absolute inset-x-0 bottom-[calc(100%+10px)] z-40 flex w-full max-w-full min-w-0 scroll-pb-[18px] flex-col overflow-x-hidden rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)] no-scrollbar"
+      classList={{ "overflow-y-auto": !props.history, "overflow-y-hidden": !!props.history }}
       style={{ "max-height": `${store.maxHeight}px` }}
       onMouseDown={(event) => event.preventDefault()}
     >
@@ -1634,7 +1627,7 @@ function ComposerEditorPopover(props: {
             </div>
           )}
         </Show>
-        <div id={listID} role="listbox" aria-label={props.label} class="flex flex-col">
+        <div id={listID} role="listbox" aria-label={props.label} class="flex min-w-0 flex-col">
           <Show
             when={props.items.length > 0}
             fallback={<div class="px-2 py-1 text-v2-text-text-muted">{props.emptyLabel}</div>}
@@ -1659,21 +1652,27 @@ function ComposerEditorPopover(props: {
                     tabindex={-1}
                     data-suggestion-id={item().id}
                     data-active={active(item().id) ? "" : undefined}
-                    class="flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 py-1 text-start"
-                    classList={{ "bg-v2-overlay-simple-overlay-hover": active(item().id) }}
+                    class="flex w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 py-1 text-start"
+                    classList={{
+                      "bg-v2-overlay-simple-overlay-hover": active(item().id),
+                      "h-7": !item().description,
+                      "min-h-7": !!item().description,
+                    }}
                     onPointerMove={(event) => {
                       if (event.movementX || event.movementY) props.onActiveChange(item())
                     }}
                     onClick={() => props.onSelect(item())}
                   >
-                    <div class="flex min-w-0 flex-1 items-center gap-2">
+                    <div class="command-palette-row-main min-w-0">
                       <ComposerSuggestionIcon item={item()} preview={props.preview} />
-                      <bdi dir="auto" class="shrink-0 text-v2-text-text-base">
-                        {item().label}
-                      </bdi>
-                      <Show when={item().description}>
-                        <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
-                      </Show>
+                      <div class="command-palette-row-text min-w-0">
+                        <bdi dir="auto" class="command-palette-title palette-menu-title min-w-0">
+                          {item().label}
+                        </bdi>
+                        <Show when={item().description}>
+                          <span class="command-palette-description min-w-0">{item().description}</span>
+                        </Show>
+                      </div>
                     </div>
                     <Show when={item().keybind?.length}>
                       <span class="shrink-0 text-v2-text-text-muted">{item().keybind?.join("+")}</span>
@@ -1694,6 +1693,33 @@ function ComposerEditorPopover(props: {
       </Show>
     </div>
   )
+}
+
+function clampComposerSuggestionMaxHeight(
+  boundaryHeight: number,
+  search: boolean,
+  history: boolean,
+  anchor?: HTMLElement | null,
+  boundaryEl?: HTMLElement,
+) {
+  let maxHeight = composerSuggestionMaxHeight(boundaryHeight, search, history)
+
+  if (!anchor) return maxHeight
+
+  const popoverBottom = anchor.getBoundingClientRect().top - COMPOSER_SUGGESTION_ABOVE_COMPOSER
+
+  const panelTop =
+    boundaryEl?.getBoundingClientRect().top ??
+    anchor.closest("[data-component=\"new-session\"]")?.getBoundingClientRect().top ??
+    0
+
+  // Keep the list under the app/session chrome when the timeline boundary starts higher on the page.
+  const topLimit = Math.max(panelTop, 56)
+  const available = Math.floor(popoverBottom - topLimit - COMPOSER_SUGGESTION_TOP_GUTTER)
+
+  if (available > 0) maxHeight = Math.min(maxHeight, available)
+
+  return maxHeight
 }
 
 function composerSuggestionMaxHeight(boundaryHeight: number, search: boolean, history = false) {
@@ -1773,6 +1799,46 @@ function ComposerEditorAlternateDelivery(props: {
         </Tooltip>
       )}
     </Show>
+  )
+}
+
+function ComposerContextMeter(props: {
+  usage: () => { used: number; limit: number }
+  session?: () => SessionRef | undefined
+}) {
+  const i18n = useI18n()
+  const host = usePluginHost()
+  const used = () => Math.max(0, props.usage().used)
+  const limit = () => Math.max(1, props.usage().limit)
+  const left = () => Math.max(0, limit() - used())
+  const percent = () => Math.min(100, (used() / limit()) * 100)
+
+  const format = (value: number) =>
+    new Intl.NumberFormat(i18n.locale(), { notation: "compact", maximumFractionDigits: 1 }).format(value)
+
+  const label = () => i18n.t("ui.promptInput.contextMeter", { used: format(used()), left: format(left()) })
+
+  const openContextPanel = () => {
+    const session = props.session?.()
+    const plugin = host.context("context")
+
+    if (!session?.id || !plugin) return
+    plugin.layout.toggle("context:main", session)
+  }
+
+  return (
+    <Tooltip placement="top" value={label()}>
+      <button
+        type="button"
+        data-slot="composer-context-meter"
+        data-action="composer-context-panel"
+        class="me-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-v2-overlay-simple-overlay-hover"
+        aria-label={label()}
+        onClick={openContextPanel}
+      >
+        <ProgressCircle appearance="compact" size={16} percentage={percent()} />
+      </button>
+    </Tooltip>
   )
 }
 

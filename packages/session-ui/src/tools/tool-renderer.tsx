@@ -640,6 +640,7 @@ export function CurrentContextToolGroup(props: {
                           <AssistantReasoningContent
                             id={part().id}
                             content={part()}
+                            bare
                             streaming={part().streaming ?? false}
                             // The group already reads as Thinking, so opening it shows the thoughts themselves.
                             defaultOpen={thinking() || props.reasoningDefaultOpen}

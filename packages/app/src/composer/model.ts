@@ -1,6 +1,7 @@
 import { ImagePreview } from "@opencode/ui/image-preview"
 import { useDialog } from "@opencode/ui/context/dialog"
 import type { ReferenceInfo, SessionInfo } from "@opencode/client/promise"
+import { lastAssistantWithUsage } from "@opencode/client/solid"
 import type { Links, MountedSession } from "@opencode/plugin/gui"
 import { createComponent, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { Predicate } from "effect"
@@ -37,6 +38,7 @@ import { composerSubmitView } from "./machine"
 import { isComposerPopoverOpen } from "./suggestions/machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
+import { CHAT_AGENT, chatMode } from "@/shell/chat-mode"
 
 const NO_ATTACHMENTS: ComposerAttachment[] = []
 
@@ -72,6 +74,7 @@ function sameAttachmentMentions(a: readonly AttachmentMentionPart[], b: readonly
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
+  readonly context: () => { used: number; limit: number }
 }
 
 const sendFailedTitle = {
@@ -165,6 +168,8 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const stopping = createMemo(() => adapter.working() && blank())
 
   const placeholder = () => {
+    if (chatMode()) return language.t("session.chat.placeholder")
+
     if (mode() === "shell") return language.t("prompt.placeholder.shell", { example: "git status" })
 
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
@@ -598,11 +603,16 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     view: {
       placeholder,
       get agent() {
+        if (chatMode()) return undefined
         const agents = adapter.controls().agents
+        const options = agents.options.filter((name) => name !== CHAT_AGENT)
 
-        return agents.visible && agents.options.length > 0
+        return agents.visible && options.length > 0
           ? {
-              options: () => adapter.controls().agents.options.map((name) => ({ id: name, label: name })),
+              options: () =>
+                adapter.controls().agents.options.flatMap((name) =>
+                  name === CHAT_AGENT ? [] : [{ id: name, label: name }],
+                ),
               current: () => adapter.controls().agents.current,
               onSelect: (value: string) => adapter.controls().agents.select(value),
               keybind: () => command.keybindParts("agent.cycle"),
@@ -682,6 +692,8 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })
+  const contextUsage = () => contextUsed(adapter, data)
+  Object.defineProperty(controller, "context", { get: () => contextUsage })
 
   command.register("composer-editor", () => [
     {
@@ -732,6 +744,23 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
   // SAFETY: the `model` getter defined on the controller above completes `ComposerModel`.
   return controller as ComposerModel
+}
+
+function contextUsed(adapter: ComposerAdapter, data: ReturnType<typeof useData>) {
+  const limit = adapter.controls().model.selection.current()?.limit.context || 65536
+
+  if (adapter.kind !== "active-session") return { used: 0, limit }
+  const session = adapter.session()
+  const info = data.session.get(session.id)
+  const last = lastAssistantWithUsage(data.session.message.list(session.id), info?.revert?.messageID)
+
+  if (!last) return { used: 0, limit }
+  const tokens = last.tokens
+
+  return {
+    used: tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write,
+    limit,
+  }
 }
 
 function composerErrorMessage(language: ReturnType<typeof useLanguage>, cause: unknown) {

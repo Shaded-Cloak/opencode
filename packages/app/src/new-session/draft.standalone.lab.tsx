@@ -172,7 +172,11 @@ function DraftLanding(props: DraftArgs & { directory: string; setDirectory: (dir
     },
   })
 
-  const composer = { ...editor, model: { selection: local.model, paid: true, loading: false } }
+  const composer = {
+    ...editor,
+    model: { selection: local.model, paid: true, loading: false },
+    context: () => ({ used: 0, limit: 200_000 }),
+  }
 
   const openLocation = useNewSessionLocationDialog({ project, workspace, onDone: editor.restoreFocus })
 

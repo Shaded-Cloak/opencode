@@ -86,6 +86,14 @@ export const AppRunQwenServer = Rpc.make("AppRunQwenServer", {
   }),
 })
 
+export const AppQwenServerLoaded = Rpc.make("AppQwenServerLoaded", { success: Schema.Boolean })
+
+export const AppCreateScratchFolder = Rpc.make("AppCreateScratchFolder", { success: Schema.String })
+
+export const AppCreateVibeCodingRepo = Rpc.make("AppCreateVibeCodingRepo", { success: Schema.String })
+
+export const AppEnsureChatRoot = Rpc.make("AppEnsureChatRoot", { success: Schema.String })
+
 export const AppRpcs = RpcGroup.make(
   AppAwaitInitialization,
   AppReconnectService,
@@ -107,4 +115,8 @@ export const AppRpcs = RpcGroup.make(
   AppSetNativeTranslations,
   AppRelaunch,
   AppRunQwenServer,
+  AppQwenServerLoaded,
+  AppCreateScratchFolder,
+  AppCreateVibeCodingRepo,
+  AppEnsureChatRoot,
 )

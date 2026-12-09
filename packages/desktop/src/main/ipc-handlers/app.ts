@@ -16,7 +16,8 @@ import { getKeepServiceRunning, setKeepServiceRunning } from "../service/keep-ru
 import { SidecarCredentials } from "../service/sidecar-credentials"
 import { getWindowID, setBackgroundColor } from "../windows"
 import { sender } from "./context"
-import { runQwenScript } from "../qwen-server"
+import { qwenServerLoaded, runQwenScript } from "../qwen-server"
+import { createScratchFolder, createVibeCodingRepo, ensureChatRoot } from "../scratch-folder"
 
 export const appHandlers = AppRpcs.toLayer(
   Effect.gen(function* () {
@@ -72,6 +73,10 @@ export const appHandlers = AppRpcs.toLayer(
         }),
       AppRelaunch: () => Effect.sync(lifecycle.relaunch),
       AppRunQwenServer: ({ action }) => Effect.promise(() => runQwenScript(action)),
+      AppQwenServerLoaded: () => Effect.promise(() => qwenServerLoaded()),
+      AppCreateScratchFolder: () => Effect.promise(() => createScratchFolder()),
+      AppCreateVibeCodingRepo: () => Effect.promise(() => createVibeCodingRepo()),
+      AppEnsureChatRoot: () => Effect.promise(() => ensureChatRoot()),
     })
   }),
 )

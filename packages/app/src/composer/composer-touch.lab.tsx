@@ -192,7 +192,11 @@ function TouchComposer(props: { state: State }) {
     },
   } satisfies ModelSelection
 
-  const model = { ...editor, model: { selection, paid: true, loading: false } } satisfies ComposerModel
+  const model = {
+    ...editor,
+    model: { selection, paid: true, loading: false },
+    context: () => ({ used: 0, limit: 200_000 }),
+  } satisfies ComposerModel
 
   onMount(() => {
     if (props.state === "suggestions") editor.openCommands()

@@ -11,6 +11,7 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { usePlatform, type Platform } from "@/runtime/platform/platform"
 import { hasCustomAgent, resolveAgent } from "./agent"
+import { agentAfterChat, CHAT_AGENT, chatMode, rememberAgent } from "@/shell/chat-mode"
 import {
   createModelSelectionState,
   editSelection,
@@ -450,7 +451,8 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         })
       },
       move(direction: 1 | -1) {
-        const items = list()
+        if (chatMode()) return
+        const items = list().filter((item) => item.name !== CHAT_AGENT)
 
         if (items.length === 0) return
 
@@ -483,6 +485,23 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
       if (!item) return
 
       return models.find(item)
+    })
+
+    createEffect(() => {
+      const chatting = chatMode()
+      const name = agent.current()?.name
+
+      if (!name) return
+
+      if (chatting) {
+        if (name !== CHAT_AGENT) rememberAgent(name)
+
+        if (name !== CHAT_AGENT && list().some((item) => item.name === CHAT_AGENT)) agent.set(CHAT_AGENT)
+
+        return
+      }
+
+      if (name === CHAT_AGENT) agent.set(agentAfterChat())
     })
 
     const ready = () => workspace().ready()

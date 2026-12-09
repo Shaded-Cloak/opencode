@@ -1,0 +1,102 @@
+/* Chat is a conversation, like Claude's desktop app: one surface, a tall composer, and prose. */
+
+[data-mode="chat"] [data-slot="session-panel"],
+[data-mode="chat"] [data-component="new-session"] {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--v2-background-bg-deep);
+}
+
+[data-mode="chat"] .session-header-layout,
+[data-mode="chat"] .session-header-fade {
+  display: none;
+}
+
+[data-mode="chat"] > [data-slot="titlebar-v2"] {
+  display: none;
+}
+
+[data-mode="chat"] [data-slot="chat-sidebar"] {
+  z-index: 2;
+}
+
+[data-mode="chat"] [data-slot="user-message-meta-label"] {
+  display: none;
+}
+
+[data-mode="chat"] [data-slot="user-message-text"] {
+  overflow: visible;
+}
+
+[data-mode="chat"] [data-slot="user-message-copy-wrapper"] {
+  pointer-events: none;
+}
+
+[data-mode="chat"] [data-component="user-message"] [data-slot="user-message-text"] > [data-slot="user-message-menu"] {
+  display: none;
+}
+
+[data-mode="chat"] [data-slot="session-title-options"] {
+  display: none;
+}
+
+[data-mode="chat"] [data-component="composer"] > div.flex.h-11.shrink-0 {
+  padding-inline-end: 12px;
+}
+
+[data-mode="chat"] [data-slot="context-tool-group-item"] > [data-component="reasoning-part"] > [data-component="collapsible"] > [data-slot="collapsible-trigger"] {
+  display: none;
+}
+
+[data-mode="chat"] [data-action="composer-submit"],
+[data-mode="chat"] [data-component="composer"],
+[data-mode="chat"] [data-component="composer"] [data-component="button-v2"],
+[data-mode="chat"] [data-component="composer"] [data-component="icon-button-v2"] {
+  border-radius: 6px;
+}
+
+[data-mode="chat"] [data-component="composer"] {
+  border: 1px solid var(--v2-border-border-muted);
+  background: var(--v2-background-bg-base);
+  box-shadow: 0 16px 40px color-mix(in srgb, black 22%, transparent);
+}
+
+[data-mode="chat"] [data-component="composer"] [contenteditable="true"] {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+[data-mode="chat"] [data-component="text-part"] [data-component="markdown"] {
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+[data-mode="chat"] [data-slot="user-message-text"] {
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--v2-background-bg-layer-02) 86%, var(--v2-text-text-base) 14%);
+}
+
+[data-mode="chat"] [data-component="collapsed-tool-group"] > [data-component="collapsible"].tool-collapsible > [data-slot="collapsible-trigger"][aria-expanded="true"] {
+  position: static;
+  height: auto;
+  padding-bottom: 0;
+  background-color: transparent;
+}
+
+[data-mode="chat"] [data-timeline-row="AssistantPart"] [data-component="collapsed-tool-group"] > [data-component="collapsible"] > [data-slot="collapsible-trigger"][aria-expanded="true"] {
+  height: auto;
+  padding-bottom: 0;
+}
+
+[data-mode="chat"] [data-component="collapsed-tool-group"] > [data-component="collapsible"].tool-collapsible > [data-slot="collapsible-content"] {
+  margin-inline-start: 11px;
+  padding-inline-start: 14px;
+}
+
+[data-mode="chat"] [data-component="tool-part-wrapper"],
+[data-mode="chat"] [data-timeline-row="AssistantPart"][data-timeline-spacing="tool"] {
+  display: none;
+}

@@ -25,6 +25,7 @@ import { getDirectory, getFilename } from "@opencode/util/path"
 import { setCursorPosition } from "./editor/dom"
 import { blobDataUrl, resolveBlobUrl } from "@/runtime/persistence/drafts"
 import type { ModelSelection } from "@/providers/models/selection"
+import { touchLocalLlmActivity } from "./qwen-server-idle"
 import {
   composerSubmitTarget,
   createComposerSubmitState,
@@ -1020,6 +1021,7 @@ async function admitPrompt(
   }
 
   if (turn.before) await turn.before
+  touchLocalLlmActivity(value.selection.model.providerID)
   const sending = session.data.session.prompt(admission)
 
   turn.joined()

@@ -300,6 +300,7 @@ function ComposerLab(props: {
         return props.badge
       },
     },
+    context: () => ({ used: 0, limit: 200_000 }),
   } satisfies ComposerModel
 
   const suggest = (kind: typeof props.suggestions) => {

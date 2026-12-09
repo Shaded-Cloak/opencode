@@ -38,6 +38,8 @@ export type PromptProjectControls = {
   /** Moves the draft to a project; `workspace` is "main", "create", or a worktree directory. */
   select: (directory: string, server?: string, workspace?: string) => void
   add: (title: string, server?: string) => void
+  /** Creates a new empty folder and moves the draft there. */
+  scratch?: (server?: string) => void
 }
 
 export function createPromptProjectController(input: { controls: Accessor<PromptProjectControls> }) {
@@ -82,6 +84,9 @@ export function createPromptProjectController(input: { controls: Accessor<Prompt
     },
     add(server?: string) {
       input.controls().add(language.t("command.project.open"), server)
+    },
+    scratch(server?: string) {
+      input.controls().scratch?.(server)
     },
     select(project: PromptProject, workspace?: string) {
       if (matches(project, current())) return

@@ -703,6 +703,7 @@ export function ActiveSessionComposerRegion(props: {
                     borderUnderlay
                     readOnly={props.model.queue.undoing()}
                     suggestionBoundary={props.suggestionBoundary}
+                    contextSession={props.view}
                   />
                 </VoiceComposer>
               </Show>

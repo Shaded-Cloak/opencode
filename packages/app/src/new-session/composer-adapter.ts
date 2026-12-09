@@ -3,6 +3,7 @@ import { base64Encode } from "@opencode/util/encode"
 import { Session } from "@opencode/schema/session"
 import { createMemo, createSignal, onCleanup, startTransition, untrack } from "solid-js"
 import type { ComposerSession, NewSessionComposerAdapter } from "@/composer/adapter"
+import { permissionsForNewSession } from "@/composer/search-permissions"
 import { useComposerState } from "@/composer/persistence"
 import { createComposerControls, createComposerModelSelection } from "@/composer/selection"
 import { createComposerProjectControls } from "./project/controller"
@@ -202,31 +203,34 @@ export function createNewSessionComposerAdapter(props: {
                 if (ended.signal.aborted) void data.session.remove(effect.sessionID).catch(() => undefined)
               }
 
-              props.start.dispatch(
-                await data.session
-                  .create({
-                    id: effect.sessionID,
-                    agent: selection.agent,
-                    model: {
-                      id: selection.model.modelID,
-                      providerID: selection.model.providerID,
-                      variant: selection.variant,
-                    },
-                    location: { directory: effect.directory },
-                  })
-                  .request.then(
-                    () => {
-                      discard()
+              const permissions = permissionsForNewSession()
 
-                      return { type: "session.created", attempt } as const
-                    },
-                    (error) => {
-                      discard()
-
-                      return { type: "session.failed", attempt, message: errorMessage(language, error) } as const
-                    },
-                  ),
-              )
+              void data.session
+                .create({
+                  id: effect.sessionID,
+                  agent: selection.agent,
+                  model: {
+                    id: selection.model.modelID,
+                    providerID: selection.model.providerID,
+                    variant: selection.variant,
+                  },
+                  location: { directory: effect.directory },
+                  permissions,
+                })
+                .request.then(
+                  () => {
+                    discard()
+                    props.start.dispatch({ type: "session.created", attempt })
+                  },
+                  (error) => {
+                    discard()
+                    props.start.dispatch({
+                      type: "session.failed",
+                      attempt,
+                      message: errorMessage(language, error),
+                    })
+                  },
+                )
 
               return
             }

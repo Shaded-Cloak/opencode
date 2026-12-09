@@ -11,6 +11,8 @@ import { needsUser } from "@/session/requests/auto-approve-machine"
 import { sessionFormRequest, sessionPermissionRequest } from "@/session/requests/session-request-tree"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { sessionBusy } from "@/shell/layout/project-avatar-state"
+import { usePlatform } from "@/runtime/platform/platform"
+import { isChatDirectory } from "@/shell/chat-mode"
 import { useLayout } from "@/shell/state/layout"
 import { pinKey, pinnedRefs } from "@/shell/tabs/pins"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
@@ -54,6 +56,8 @@ export function createNavigationSource() {
   const layout = useLayout()
   const tabs = useTabs()
   const pins = usePins()
+  const platform = usePlatform()
+  const home = () => platform.homeDirectory ?? ""
 
   const inbox = createSessionInbox({
     get archived() {
@@ -129,20 +133,26 @@ export function createNavigationSource() {
         ),
       )
 
-      return [...new Map([...indexed, ...extra].map((session) => [session.id, session])).values()].map((session) =>
-        navSession(item.ctx, item.server, session, {
-          busy,
-          requestTimes,
-          muted: global.sessionPreferences.muted(item.server, session.id),
-          autoApprove: settings.permissions.autoApproves(projectSettingsKey(item.ctx.sdk.scope, session.projectID)),
-        }),
+      return [...new Map([...indexed, ...extra].map((session) => [session.id, session])).values()].flatMap((session) =>
+        isChatDirectory(session.location.directory, home())
+          ? []
+          : [
+              navSession(item.ctx, item.server, session, {
+                busy,
+                requestTimes,
+                muted: global.sessionPreferences.muted(item.server, session.id),
+                autoApprove: settings.permissions.autoApproves(
+                  projectSettingsKey(item.ctx.sdk.scope, session.projectID),
+                ),
+              }),
+            ],
       )
     })
   })
 
   const drafts = createMemo(() =>
     tabs.visible.flatMap((tab, index): NavDraft[] => {
-      if (tab.type !== "draft") return []
+      if (tab.type !== "draft" || isChatDirectory(tab.directory, home())) return []
 
       const text = draftText(tabs, tab)
 
@@ -198,6 +208,7 @@ export function createNavigationSource() {
       contexts().flatMap((item) =>
         item.ctx.projects
           .list()
+          .filter((project) => !isChatDirectory(project.worktree, home()))
           .map((project): NavProject => ({ server: item.server, id: project.id, name: displayName(project) })),
       ),
     ),

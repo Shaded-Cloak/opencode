@@ -92,3 +92,20 @@
   background: transparent !important;
   box-shadow: none !important;
 }
+
+[data-component="composer-suggestions"] {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+}
+
+[data-component="composer-suggestions"] .command-palette-row-text:has(.command-palette-description) {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0;
+}
+
+[data-component="composer-suggestions"]
+  .command-palette-row-text:has(.command-palette-description)
+  > .command-palette-title {
+  max-width: 100%;
+}

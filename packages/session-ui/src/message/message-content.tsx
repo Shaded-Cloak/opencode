@@ -1253,6 +1253,41 @@ export function AssistantTextContent(props: {
   }
 }
 
+const [chatSurface, setChatSurface] = createSignal(
+  typeof document !== "undefined" && document.querySelector("[data-mode]")?.getAttribute("data-mode") === "chat",
+)
+
+let chatWatchers = 0
+
+let chatObserver: MutationObserver | undefined
+
+function useChatSurface() {
+  onMount(() => {
+    chatWatchers += 1
+    const sync = () => setChatSurface(document.querySelector("[data-mode]")?.getAttribute("data-mode") === "chat")
+    sync()
+
+    if (!chatObserver) {
+      const node = document.querySelector("[data-mode]")
+
+      if (node) {
+        chatObserver = new MutationObserver(sync)
+        chatObserver.observe(node, { attributes: true, attributeFilter: ["data-mode"] })
+      }
+    }
+
+    onCleanup(() => {
+      chatWatchers -= 1
+
+      if (chatWatchers > 0) return
+      chatObserver?.disconnect()
+      chatObserver = undefined
+    })
+  })
+
+  return chatSurface
+}
+
 export function AssistantReasoningContent(props: {
   id: string
   content: SessionMessageAssistantReasoning
@@ -1263,8 +1298,11 @@ export function AssistantReasoningContent(props: {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   onContentRendered?: () => void
+  /** Inside a group that already says Thinking, chat shows the text without a second label. */
+  bare?: boolean
 }) {
   const i18n = useI18n()
+  const chat = useChatSurface()
   const heading = createMemo(() => (props.streaming ? reasoningHeading(props.content.text) : ""))
 
   const parts = createMemo(() => [{ id: props.id, content: props.content }, ...(props.more ?? [])])
@@ -1300,6 +1338,9 @@ export function AssistantReasoningContent(props: {
           : undefined
       }
     >
+      <Show
+        when={props.bare && chat()}
+        fallback={
       <BasicTool
         icon="mcp"
         status={props.streaming ? "running" : "completed"}
@@ -1355,6 +1396,25 @@ export function AssistantReasoningContent(props: {
           </div>
         </Show>
       </BasicTool>
+        }
+      >
+        <Show
+          when={props.more?.length}
+          fallback={<PacedMarkdown text={props.content.text} cacheKey={props.id} streaming={props.streaming} />}
+        >
+          <div data-slot="reasoning-part-run">
+            <Index each={parts()}>
+              {(part) => (
+                <Show when={part().content.text.trim()}>
+                  <div data-timeline-part-id={part().id}>
+                    <PacedMarkdown text={part().content.text} cacheKey={part().id} streaming={false} />
+                  </div>
+                </Show>
+              )}
+            </Index>
+          </div>
+        </Show>
+      </Show>
     </div>
   )
 }

@@ -15,6 +15,7 @@ import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useUsageFormat } from "@/usage/format"
 import type { ModelBadge } from "@/usage/limits"
+import type { SessionRef } from "@opencode/plugin/gui"
 import type { ComposerModel } from "./model"
 import type { ComposerModelLabel } from "./model-label"
 import {
@@ -30,6 +31,7 @@ export function Composer(props: {
   borderUnderlay?: boolean
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
+  contextSession?: () => SessionRef | undefined
 }) {
   const dialog = useDialog()
   const command = useCommand()
@@ -54,9 +56,9 @@ export function Composer(props: {
     const preview = props.model.model.preview
     const label = preview ? preview.label : props.model.model.label
 
-    if (label) return label
+    if (label) return { model: label.model }
 
-    return { provider: preview ? preview.provider : props.model.model.providerName, model: modelName() }
+    return { model: modelName() }
   }
 
   return (
@@ -74,6 +76,8 @@ export function Composer(props: {
         queueFirstLabel={language.t("session.queue.first")}
         exitShellKeybind={[formatKeybind("esc", language.t)]}
         suggestionBoundary={props.suggestionBoundary}
+        context={props.model.context}
+        contextSession={props.contextSession}
         modelControl={
           <ComposerModelControl
             loading={props.model.model.loading}
