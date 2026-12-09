@@ -16,6 +16,10 @@ export function isChatDirectory(directory: string, home: string) {
   return dir === root || dir.startsWith(`${root}/`)
 }
 
+export function isScratchDirectory(directory: string) {
+  return directory.replace(/\\/g, "/").toLowerCase().includes("/opencode-scratch/")
+}
+
 const storageKey = "opencode.surface"
 
 function readSurface() {

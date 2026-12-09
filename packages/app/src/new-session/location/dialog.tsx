@@ -16,7 +16,7 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { createTypeahead } from "@opencode/ui/typeahead"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { getFilename, sameDirectory } from "@opencode/util/path"
-import { isChatDirectory } from "@/shell/chat-mode"
+import { isChatDirectory, isScratchDirectory } from "@/shell/chat-mode"
 import { createEffect, createMemo, createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import type { PromptProject, PromptProjectController, PromptServer } from "@/new-session/project/selector"
 import type { NewSessionWorkspaceController } from "@/new-session/workspace/controller"
@@ -184,6 +184,7 @@ function NewSessionLocationDialog(props: {
     return [
       ...projects()
         .filter((project) => !(project.id === "global" && (project.worktree === "/" || project.worktree === "\\")))
+        .filter((project) => !isScratchDirectory(project.worktree))
         .filter((project) => {
           const home = platform.homeDirectory
 

@@ -33,7 +33,6 @@ import {
   type SessionCommandsEvent,
   type SessionDialogKind,
 } from "@/session/commands/machine"
-import { runNewRepo } from "@/workspaces/new-repo"
 
 // Shared by every dispatch: pointer, focus and key events arrive constantly while the guard is disarmed.
 const POINTER_DOWN: CloseTabGuardEvent = { type: "pointer.down" }
@@ -536,40 +535,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     if (actions.session.identity.params.id) openDialog("fork")
   }
 
-  const newRepo = async () => {
-    const sessionID = actions.session.identity.params.id
-
-    if (!sessionID) return
-
-    const result = await runNewRepo({
-      platform,
-      ctx: server.ctx,
-      target: { kind: "session", sessionID },
-    })
-
-    if (result.ok === false && result.reason === "unavailable") {
-      showToast({ variant: "error", title: language.t("command.session.newrepo.unavailable") })
-
-      return
-    }
-
-    if (result.ok === false) {
-      showToast({
-        variant: "error",
-        title: language.t("command.session.newrepo.failed"),
-        description: formatServerError(result.cause, language.t),
-      })
-
-      return
-    }
-
-    showToast({
-      variant: "success",
-      title: language.t("command.session.newrepo.done"),
-      description: result.directory,
-    })
-  }
-
   // Every change to what the list below reads rebuilds all commands, registers every keybind again and re-renders the
   // controls that show one. The transcript changes with each message, tool update and history page, so the list reads
   // it only through values that change when a command does.
@@ -584,14 +549,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
       title: language.t("command.session.new"),
       slash: "new",
       onSelect: (source) => command.trigger("tab.new", source),
-    }),
-    sessionCommand({
-      id: "session.newrepo",
-      title: language.t("command.session.newrepo"),
-      description: language.t("command.session.newrepo.description"),
-      slash: "newrepo",
-      disabled: !actions.session.identity.params.id,
-      onSelect: newRepo,
     }),
     sessionCommand({
       id: "session.undo",

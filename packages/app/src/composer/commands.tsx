@@ -1,4 +1,3 @@
-import { useSearchParams } from "@solidjs/router"
 import { useCommand, type CommandOption } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { DialogSelectModel } from "@/providers/models/select-dialog"
@@ -6,15 +5,12 @@ import { useLocal, type ModelSelection } from "@/providers/models/selection"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { useSessionLayout } from "@/session/session-layout"
 import { useWorkspaceLocation } from "@/workspaces/location"
-import { useData, useServer } from "@/runtime/server/current"
+import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
 import { toaster } from "@opencode/ui/toast"
 import { createConfigReloadState, transitionConfigReload, type ConfigReloadEvent } from "@/composer/reload-machine"
-import { usePlatform } from "@/runtime/platform/platform"
-import { useTabs } from "@/shell/tabs/tabs"
-import { runNewRepo } from "@/workspaces/new-repo"
 
 const withCategory = (category: string) => {
   return (option: Omit<CommandOption, "category">): CommandOption => ({
@@ -32,17 +28,12 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
   const { params } = useSessionLayout()
   const data = useData()
   const sdk = useServerSDK()
-  const server = useServer()
-  const platform = usePlatform()
-  const tabs = useTabs()
-  const [search] = useSearchParams<{ draftId?: string }>()
   const model = input.model ?? local.model
   const modelCommand = withCategory(language.t("command.category.model"))
   const agentCommand = withCategory(language.t("command.category.agent"))
   const providerCommand = withCategory(language.t("command.category.provider"))
   const viewCommand = withCategory(language.t("command.category.view"))
   const serverCommand = withCategory(language.t("command.category.server"))
-  const sessionCommand = withCategory(language.t("command.category.session"))
 
   // Mirrors the TUI's `/connect`, which the Console's setup steps tell people to run.
   const connectProvider = async () => {
@@ -94,46 +85,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
 
   const chooseModel = () => {
     void dialog.show(() => <DialogSelectModel model={model} />)
-  }
-
-  const newRepoDraft = async () => {
-    const draftID = search.draftId
-
-    if (!draftID || params.id) return
-
-    const result = await runNewRepo({
-      platform,
-      ctx: server.ctx,
-      target: {
-        kind: "draft",
-        draftID,
-        server: server.key,
-        apply: (directory) =>
-          tabs.updateDraft(draftID, { server: server.key, directory, worktree: directory, branch: undefined }),
-      },
-    })
-
-    if (result.ok === false && result.reason === "unavailable") {
-      showToast({ variant: "error", title: language.t("command.session.newrepo.unavailable") })
-
-      return
-    }
-
-    if (result.ok === false) {
-      showToast({
-        variant: "error",
-        title: language.t("command.session.newrepo.failed"),
-        description: formatServerError(result.cause, language.t),
-      })
-
-      return
-    }
-
-    showToast({
-      variant: "success",
-      title: language.t("command.session.newrepo.done"),
-      description: result.directory,
-    })
   }
 
   const viewUsage = async () => {
@@ -208,14 +159,6 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       keybind: "shift+mod+.",
       disabled: !local.agent.visible(),
       onSelect: () => local.agent.move(-1),
-    }),
-    sessionCommand({
-      id: "session.newrepo",
-      title: language.t("command.session.newrepo"),
-      description: language.t("command.session.newrepo.description"),
-      slash: "newrepo",
-      disabled: !!params.id || !search.draftId,
-      onSelect: newRepoDraft,
     }),
   ])
 }
