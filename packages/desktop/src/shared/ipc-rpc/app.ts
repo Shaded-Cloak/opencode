@@ -78,6 +78,14 @@ export const AppSetNativeTranslations = Rpc.make("AppSetNativeTranslations", {
 
 export const AppRelaunch = Rpc.make("AppRelaunch")
 
+export const AppRunQwenServer = Rpc.make("AppRunQwenServer", {
+  payload: { action: Schema.Literals(["load", "unload"]) },
+  success: Schema.Struct({
+    ok: Schema.Boolean,
+    message: Schema.String,
+  }),
+})
+
 export const AppRpcs = RpcGroup.make(
   AppAwaitInitialization,
   AppReconnectService,
@@ -98,4 +106,5 @@ export const AppRpcs = RpcGroup.make(
   AppRecordFatalRendererError,
   AppSetNativeTranslations,
   AppRelaunch,
+  AppRunQwenServer,
 )

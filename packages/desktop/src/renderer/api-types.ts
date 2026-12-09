@@ -91,6 +91,7 @@ export type ElectronAPI = {
   setSmoothScrollingEnabled(enabled: boolean): Promise<void>
   getKeepServiceRunning(): Promise<boolean>
   setKeepServiceRunning(enabled: boolean): Promise<void>
+  runQwenServer(action: "load" | "unload"): Promise<{ ok: boolean; message: string }>
   recordFatalRendererError(error: FatalRendererError): Promise<void>
   setNativeTranslations(bundle: DesktopNativeBundle): Promise<void>
 }

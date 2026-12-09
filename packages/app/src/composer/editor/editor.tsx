@@ -71,6 +71,13 @@ import { QuoteCommentEditor } from "./quote-comment"
 import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
+import {
+  createQwenServerState,
+  transitionQwenServer,
+  type QwenServerEffect,
+  type QwenServerEvent,
+  type QwenServerState,
+} from "../qwen-server-machine"
 import "@/shell/palette-menu.css"
 
 const MobilePanelDrawer = lazy(async () => {
@@ -583,12 +590,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
                         title={i18n.t("ui.promptInput.chooseVariant")}
                         keybind={["Shift", "Mod", "D"]}
                         control={control}
-                        class={control.current() === "default" ? "composer-variant-default" : undefined}
                       />
                     </Show>
                   )}
                 </Show>
               </Show>
+              <ComposerQwenServerButtons />
             </div>
           </div>
           <Show when={!touch()}>
@@ -644,6 +651,69 @@ export function ComposerEditor(props: ComposerEditorProps) {
         </Show>
       </Show>
     </div>
+  )
+}
+
+function ComposerQwenServerButtons() {
+  const platform = usePlatform()
+  const i18n = useI18n()
+  const run = platform.runQwenServer
+  const [state, setState] = createSignal<QwenServerState>(createQwenServerState())
+  let current = createQwenServerState()
+
+  if (!run) return null
+
+  const dispatch = (event: QwenServerEvent) => {
+    const next = transitionQwenServer(current, event)
+    current = next.state
+    setState(current)
+    for (const effect of next.effects) void runEffect(effect)
+  }
+
+  const runEffect = (effect: QwenServerEffect) => {
+    if (effect.type === "notify") {
+      void platform.notify(
+        i18n.t(effect.ok ? "ui.promptInput.qwenReady" : "ui.promptInput.qwenFailed"),
+        effect.message || undefined,
+      )
+      return
+    }
+
+    void run(effect.action).then(
+      (result) => dispatch({ type: "finished", attempt: effect.attempt, ok: result.ok, message: result.message }),
+      () => dispatch({ type: "finished", attempt: effect.attempt, ok: false, message: "" }),
+    )
+  }
+
+  const busy = () => state().status === "running"
+
+  return (
+    <>
+      <Button
+        data-action="qwen-load"
+        type="button"
+        variant="ghost-faint"
+        size="small"
+        class="px-1.5"
+        disabled={busy()}
+        aria-label={i18n.t("ui.promptInput.qwenLoad")}
+        onClick={() => dispatch({ type: "start", action: "load" })}
+      >
+        {i18n.t("ui.promptInput.qwenLoad")}
+      </Button>
+      <Button
+        data-action="qwen-unload"
+        type="button"
+        variant="ghost-faint"
+        size="small"
+        class="px-1.5"
+        disabled={busy()}
+        aria-label={i18n.t("ui.promptInput.qwenUnload")}
+        onClick={() => dispatch({ type: "start", action: "unload" })}
+      >
+        {i18n.t("ui.promptInput.qwenUnload")}
+      </Button>
+    </>
   )
 }
 

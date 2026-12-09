@@ -16,6 +16,7 @@ import { getKeepServiceRunning, setKeepServiceRunning } from "../service/keep-ru
 import { SidecarCredentials } from "../service/sidecar-credentials"
 import { getWindowID, setBackgroundColor } from "../windows"
 import { sender } from "./context"
+import { runQwenScript } from "../qwen-server"
 
 export const appHandlers = AppRpcs.toLayer(
   Effect.gen(function* () {
@@ -70,6 +71,7 @@ export const appHandlers = AppRpcs.toLayer(
           setNativeTranslations(bundle)
         }),
       AppRelaunch: () => Effect.sync(lifecycle.relaunch),
+      AppRunQwenServer: ({ action }) => Effect.promise(() => runQwenScript(action)),
     })
   }),
 )

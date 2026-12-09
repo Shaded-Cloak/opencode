@@ -181,6 +181,9 @@ type PlatformBase = {
 
   /** GUI plugin bridge to the main-process plugin host (desktop only). */
   plugins?: Bridge
+
+  /** Start or stop the local Qwen4 server (desktop only). */
+  runQwenServer?(action: "load" | "unload"): Promise<{ ok: boolean; message: string }>
 }
 
 export type Platform = PlatformBase &

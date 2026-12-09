@@ -98,6 +98,7 @@ export const api: ElectronAPI = {
   setSmoothScrollingEnabled: (enabled) => invoke("AppSetSmoothScrollingEnabled", { enabled }),
   getKeepServiceRunning: () => invoke("AppGetKeepServiceRunning"),
   setKeepServiceRunning: (enabled) => invoke("AppSetKeepServiceRunning", { enabled }),
+  runQwenServer: (action) => invoke("AppRunQwenServer", { action }),
   recordFatalRendererError: (error) => invoke("AppRecordFatalRendererError", { error }),
   setNativeTranslations: (bundle) => invoke("AppSetNativeTranslations", { value: bundle }),
 }
